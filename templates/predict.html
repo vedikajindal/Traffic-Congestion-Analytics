@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% block title %}Predict – BLR Traffic{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+
+  <div class="page-header mb-5">
+    <h1 class="page-title"><i class="bi bi-lightning-charge me-2 accent"></i>Congestion Predictor</h1>
+    <p class="text-muted">
+      Enter basic traffic conditions — hour, day, location and weather — and get an instant congestion prediction.
+    </p>
+  </div>
+
+  {% if not models_ready %}
+  <div class="text-center py-5">
+    <div class="empty-state">
+      <div class="empty-icon"></div>
+      <h4>Models Not Ready</h4>
+      <p class="text-muted">Please train the models first before making predictions.</p>
+      <a href="{{ url_for('train') }}" class="btn btn-accent mt-2">
+        <i class="bi bi-cpu me-2"></i>Train Now
+      </a>
+    </div>
+  </div>
+  {% else %}
+
+  <div class="row g-5">
+
+
+    <div class="col-lg-7">
+      <div class="glass-card p-4">
+        <form method="POST" action="{{ url_for('predict') }}" id="predictForm"
+          data-saved-road="{{ form_data.get('Road/Intersection Name', '') }}">
+
+
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Select Model</label>
+            <div class="d-flex gap-3">
+              <div
+                class="form-check model-radio-card {% if form_data.get('model_choice','linear') == 'linear' %}selected{% endif %}">
+                <input class="form-check-input" type="radio" name="model_choice" id="modelLR" value="linear" {% if
+                  form_data.get('model_choice','linear')=='linear' %}checked{% endif %}>
+                <label class="form-check-label" for="modelLR">
+                  <span class="model-badge badge-lr">Linear Regression</span>
+                </label>
+              </div>
+              <div
+                class="form-check model-radio-card {% if form_data.get('model_choice') == 'rf' %}selected{% endif %}">
+                <input class="form-check-input" type="radio" name="model_choice" id="modelRF" value="rf" {% if
+                  form_data.get('model_choice')=='rf' %}checked{% endif %}>
+                <label class="form-check-label" for="modelRF">
+                  <span class="model-badge badge-rf">Random Forest</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <hr class="divider mb-4" />
+
+
+          <h6 class="text-muted mb-3" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;"> Time
+            &amp; Date</h6>
+          <div class="row g-3 mb-3">
+
+            <div class="col-md-4">
+              <label class="form-label" for="hourInput">Hour of Day</label>
+              <select class="form-select dark-input" id="hourInput" name="Hour" required>
+                {% for h in range(24) %}
+                <option value="{{ h }}" {% if form_data.get('Hour', '8' )|int==h %}selected{% endif %}>
+                  {{ "%02d:00"|format(h) }} {% if h < 6 %}{% elif h < 12 %}{% elif h < 18 %}{% else %}{% endif
+                    %} </option>
+                    {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label" for="dayInput">Day of Week</label>
+              <select class="form-select dark-input" id="dayInput" name="DayOfWeek" required>
+                {% set days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] %}
+                {% for i, d in enumerate(days) %}
+                <option value="{{ i }}" {% if form_data.get('DayOfWeek', '0' )|int==i %}selected{% endif %}>{{ d }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label" for="monthInput">Month</label>
+              <select class="form-select dark-input" id="monthInput" name="Month" required>
+                {% set months =
+                ['January','February','March','April','May','June','July','August','September','October','November','December']
+                %}
+                {% for i, m in enumerate(months) %}
+                <option value="{{ i+1 }}" {% if form_data.get('Month', '1' )|int==i+1 %}selected{% endif %}>{{ m }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+
+          <hr class="divider my-3" />
+          <h6 class="text-muted mb-3" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;">Location
+          </h6>
+          <div class="row g-3 mb-3">
+
+            <div class="col-md-6">
+              <label class="form-label" for="areaInput">Area Name</label>
+              <select class="form-select dark-input" id="areaInput" name="Area Name" required>
+                <option value="">— Select Area —</option>
+                {% for a in areas %}
+                <option value="{{ a }}" {% if form_data.get('Area Name')==a %}selected{% endif %}>{{ a }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="roadInput">Road / Intersection</label>
+              <select class="form-select dark-input" id="roadInput" name="Road/Intersection Name" required>
+                <option value="">— Select Road —</option>
+                {% if form_data.get('Road/Intersection Name') %}
+                <option value="{{ form_data.get('Road/Intersection Name') }}" selected>{{
+                  form_data.get('Road/Intersection Name') }}</option>
+                {% endif %}
+              </select>
+            </div>
+          </div>
+
+
+          <hr class="divider my-3" />
+          <h6 class="text-muted mb-3" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;">Conditions</h6>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="weatherInput">Weather</label>
+              <select class="form-select dark-input" id="weatherInput" name="Weather Conditions" required>
+                <option value="">— Select —</option>
+                {% for w in weather_opts %}
+                <option value="{{ w }}" {% if form_data.get('Weather Conditions')==w %}selected{% endif %}>{{ w }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+            </div>
+          </div>
+
+          <div class="mt-4 d-flex gap-3">
+            <button type="submit" class="btn btn-accent btn-lg px-5">
+              <i class="bi bi-lightning-charge me-2"></i>Predict Congestion
+            </button>
+            <a href="{{ url_for('predict') }}" class="btn btn-outline-secondary btn-lg">
+              <i class="bi bi-arrow-counterclockwise me-2"></i>Reset
+            </a>
+          </div>
+
+        </form>
+      </div>
+    </div>
+
+
+    <div class="col-lg-5">
+
+      {% if prediction %}
+      {% if prediction.error is defined %}
+      <div class="alert alert-danger">
+        <i class="bi bi-x-circle-fill me-2"></i>{{ prediction.error }}
+      </div>
+      {% else %}
+      <div class="result-card">
+        <div class="result-header">
+          <span class="text-muted small">Model used</span>
+          <strong class="ms-2">{{ prediction.model_name }}</strong>
+        </div>
+        <div class="result-body text-center py-4">
+          <div class="result-gauge" id="resultGauge">
+            <svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg" class="gauge-svg">
+              <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#2d3748" stroke-width="16"
+                stroke-linecap="round" />
+              <path id="gaugeArc" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="{{ prediction.colour }}"
+                stroke-width="16" stroke-linecap="round" stroke-dasharray="251.2"
+                stroke-dashoffset="{{ (1 - prediction.prediction / 100) * 251.2 }}" />
+              <text x="100" y="90" text-anchor="middle" fill="{{ prediction.colour }}" font-size="28" font-weight="bold"
+                font-family="monospace">
+                {{ prediction.prediction }}%
+              </text>
+            </svg>
+          </div>
+          <div class="congestion-label mt-3 js-colour-text" data-colour="{{ prediction.colour }}">
+            {{ prediction.label }} Congestion
+          </div>
+        </div>
+        <div class="result-footer">
+          <div class="row g-2 text-center">
+            <div class="col-6">
+              <div class="mini-info">
+                <div class="mini-info-val">{{ prediction.prediction }}%</div>
+                <div class="mini-info-label">Congestion Level</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="mini-info">
+                <div class="mini-info-val js-colour-text" data-colour="{{ prediction.colour }}">{{ prediction.label }}
+                </div>
+                <div class="mini-info-label">Severity</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      <div class="congestion-legend mt-4">
+        <div class="legend-title mb-2">Congestion Level Guide</div>
+        <div class="legend-row"><span class="legend-dot" style="background:#22c55e"></span>Low (0–25 %)</div>
+        <div class="legend-row"><span class="legend-dot" style="background:#f59e0b"></span>Moderate (25–50 %)</div>
+        <div class="legend-row"><span class="legend-dot" style="background:#f97316"></span>High (50–75 %)</div>
+        <div class="legend-row"><span class="legend-dot" style="background:#ef4444"></span>Very High (75–100 %)</div>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="placeholder-card text-center py-5">
+        <div style="font-size:4rem;"></div>
+        <h5 class="mt-3">Awaiting Input</h5>
+        <p class="text-muted">Fill in the form and click <em>Predict Congestion</em> to see results here.</p>
+        <div class="mt-3" style="font-size:.8rem;color:#4a5568;">
+          <div>Hour, Day &amp; Month</div>
+          <div>Location &amp; Road</div>
+          <div>Weather Conditions</div>
+        </div>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+
+  const _form = document.getElementById("predictForm");
+  const areaSelect = document.getElementById("areaInput");
+  const roadSelect = document.getElementById("roadInput");
+  const savedRoad = _form.dataset.savedRoad;
+  let areaRoadMap = {};
+
+  fetch("/api/area_road_map")
+    .then(r => r.json())
+    .then(data => {
+      areaRoadMap = data;
+      if (areaSelect.value) updateRoads();
+    })
+    .catch(err => console.error("Failed to load area/road map:", err));
+
+  function updateRoads() {
+    const area = areaSelect.value;
+    const roads = areaRoadMap[area] || [];
+    roadSelect.innerHTML = '<option value="">— Select Road —</option>';
+    roads.forEach(r => {
+      const opt = document.createElement("option");
+      opt.value = r; opt.textContent = r;
+      if (r === savedRoad) opt.selected = true;
+      roadSelect.appendChild(opt);
+    });
+  }
+  areaSelect.addEventListener("change", updateRoads);
+
+  document.querySelectorAll('.model-radio-card input[type=radio]').forEach(radio => {
+    radio.addEventListener('change', () => {
+      document.querySelectorAll('.model-radio-card').forEach(c => c.classList.remove('selected'));
+      if (radio.checked) radio.closest('.model-radio-card').classList.add('selected');
+    });
+  });
+
+  document.querySelectorAll('.js-colour-text[data-colour]').forEach(el => {
+    el.style.color = el.dataset.colour;
+  });
+</script>
+{% endblock %}

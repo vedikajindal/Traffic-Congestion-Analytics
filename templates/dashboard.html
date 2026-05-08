@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – BLR Traffic{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+
+  <div class="page-header mb-5">
+    <h1 class="page-title"><i class="bi bi-bar-chart-line me-2 accent"></i>Model Dashboard</h1>
+    <p class="text-muted">Performance comparison of both trained models on the 20 % test split.</p>
+  </div>
+
+  {% if not models_ready %}
+  <div class="text-center py-5">
+    <div class="empty-state">
+      <div class="empty-icon"></div>
+      <h4>No Models Trained Yet</h4>
+      <p class="text-muted">Train the models first to see metrics and charts.</p>
+      <a href="{{ url_for('train') }}" class="btn btn-accent mt-2">
+        <i class="bi bi-cpu me-2"></i>Go to Training
+      </a>
+    </div>
+  </div>
+
+  {% else %}
+
+
+  <div class="row g-4 mb-5">
+    <div class="col-md-3 col-6">
+      <div class="kpi-card">
+        <div class="kpi-label">LR – R² Score</div>
+        <div class="kpi-value text-success">{{ metrics.linear.r2 }}</div>
+        <div class="kpi-sub">Higher is better (max 1.0)</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card">
+        <div class="kpi-label">LR – MSE</div>
+        <div class="kpi-value text-warning">{{ metrics.linear.mse }}</div>
+        <div class="kpi-sub">Lower is better</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card">
+        <div class="kpi-card-badge">Best</div>
+        <div class="kpi-label">RF – R² Score</div>
+        <div class="kpi-value text-success">{{ metrics.rf.r2 }}</div>
+        <div class="kpi-sub">Higher is better (max 1.0)</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card">
+        <div class="kpi-label">RF – MSE</div>
+        <div class="kpi-value text-warning">{{ metrics.rf.mse }}</div>
+        <div class="kpi-sub">Lower is better</div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row g-3 mb-5">
+    <div class="col-md-4">
+      <div class="info-pill">
+        <i class="bi bi-database me-2 text-accent"></i>
+        <strong>Train set:</strong>&nbsp;{{ metrics.train_size | default('—') | string }} records (80 %)
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="info-pill">
+        <i class="bi bi-clipboard-check me-2 text-accent"></i>
+        <strong>Test set:</strong>&nbsp;{{ metrics.test_size | default('—') | string }} records (20 %)
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="info-pill">
+        <i class="bi bi-gear me-2 text-accent"></i>
+        <strong>Features:</strong>&nbsp;{{ metrics.features | length }} input variables
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row g-4 mb-5">
+
+
+    <div class="col-md-6">
+      <div class="chart-card">
+        <h5 class="chart-title">Model Comparison – R² Score</h5>
+        <img src="{{ url_for('chart_r2_comparison') }}" class="img-fluid w-100" alt="R² Score Comparison"
+          style="border-radius:8px;">
+      </div>
+    </div>
+
+
+    <div class="col-md-6">
+      <div class="chart-card">
+        <h5 class="chart-title">Model Comparison – MSE</h5>
+        <img src="{{ url_for('chart_mse_comparison') }}" class="img-fluid w-100" alt="MSE Comparison"
+          style="border-radius:8px;">
+      </div>
+    </div>
+  </div>
+
+
+  {% if metrics.chart %}
+  <div class="row g-4 mb-5">
+    <div class="col-12">
+      <div class="chart-card">
+        <h5 class="chart-title">Actual vs Predicted – Congestion Level (sample of 300 test points)</h5>
+        <img src="{{ url_for('chart_actual_vs_predicted') }}" class="img-fluid w-100" alt="Actual vs Predicted"
+          style="border-radius:8px;">
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+
+  <div class="row g-4">
+    <div class="col-md-12">
+      <div class="chart-card">
+        <h5 class="chart-title">Features Used for Training</h5>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          {% for f in metrics.features %}
+          <span class="feature-tag">{{ f }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% endif %}
+</div>
+{% endblock %}

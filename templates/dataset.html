@@ -1,0 +1,379 @@
+{% extends "base.html" %}
+{% block title %}Dataset Analysis – BLR Traffic{% endblock %}
+
+{% block extra_head %}
+<style>
+  .ds-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+
+  .section-title {
+    font-size: .9rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    margin: 24px 0 10px;
+    border-left: 3px solid #63b3ed;
+    padding-left: 8px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+  }
+
+  .kpi-mini {
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 10px;
+    padding: 12px 16px;
+    text-align: center;
+  }
+
+  .kpi-mini .val {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #63b3ed;
+    line-height: 1.2;
+  }
+
+  .kpi-mini .lbl {
+    font-size: .72rem;
+    color: #718096;
+    margin-top: 2px;
+  }
+
+  .cw {
+    background: rgba(255, 255, 255, .03);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 12px;
+    padding: 14px 16px;
+    height: 100%;
+  }
+
+  .cw h6 {
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: #a0aec0;
+    margin-bottom: 10px;
+  }
+
+  .stat-table th {
+    color: #63b3ed;
+    font-size: .72rem;
+    text-transform: uppercase;
+    padding: 6px 8px;
+  }
+
+  .stat-table td {
+    font-size: .8rem;
+    padding: 5px 8px;
+    vertical-align: middle;
+  }
+
+  .badge-dtype {
+    font-size: .68rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #2d3748;
+    color: #a0aec0;
+  }
+
+  .stat-mini {
+    background: rgba(255, 255, 255, .03);
+    border: 1px solid rgba(255, 255, 255, .07);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+
+  .stat-mini .col-name {
+    font-size: .75rem;
+    font-weight: 600;
+    color: #90cdf4;
+    margin-bottom: 6px;
+  }
+
+  .stat-mini .grid6 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+
+  .stat-mini .sv {
+    font-size: .78rem;
+    font-weight: 600;
+    color: #e2e8f0;
+  }
+
+  .stat-mini .sk {
+    font-size: .65rem;
+    color: #718096;
+  }
+
+  /* Chart images */
+  .chart-img {
+    width: 100%;
+    border-radius: 8px;
+    display: block;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ds-container py-4">
+
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+      <h1 class="page-title mb-0" style="font-size:1.4rem"><i class="bi bi-table me-2 accent"></i>Dataset Analysis &amp;
+        EDA</h1>
+      <p class="text-muted mb-0" style="font-size:.82rem">Bangalore Traffic — statistics, distributions &amp; visual
+        insights</p>
+    </div>
+  </div>
+
+  {% if summary.error is defined %}
+  <div class="alert alert-danger"><i class="bi bi-x-circle-fill me-2"></i>{{ summary.error }}</div>
+  {% else %}
+
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-sm-3">
+      <div class="kpi-mini">
+        <div class="val">{{ "{:,}".format(summary.rows) }}</div>
+        <div class="lbl">Total Records</div>
+      </div>
+    </div>
+    <div class="col-6 col-sm-3">
+      <div class="kpi-mini">
+        <div class="val">{{ summary.cols }}</div>
+        <div class="lbl">Columns</div>
+      </div>
+    </div>
+    <div class="col-6 col-sm-3">
+      <div class="kpi-mini">
+        <div class="val text-success">{{ summary.missing }}</div>
+        <div class="lbl">Missing Values</div>
+      </div>
+    </div>
+    <div class="col-6 col-sm-3">
+      <div class="kpi-mini">
+        <div class="val">{{ summary.dtypes | length }}</div>
+        <div class="lbl">Features</div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row g-3 mb-3">
+
+
+    <div class="col-lg-3 col-md-6">
+      <div class="section-title">Column Schema</div>
+      <div class="cw" style="max-height:280px;overflow-y:auto;padding:10px;">
+        <table class="table table-sm stat-table mb-0">
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for col, dtype in summary.dtypes.items() %}
+            <tr>
+              <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ col }}</td>
+              <td><span class="badge-dtype">{{ dtype }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+
+    <div class="col-lg-3 col-md-6">
+      <div class="section-title">Statistical Summary</div>
+      <div style="max-height:280px;overflow-y:auto;">
+        {% for col, s in summary.stats.items() %}
+        <div class="stat-mini">
+          <div class="col-name">{{ col }}</div>
+          <div class="grid6">
+            <div>
+              <div class="sk">Mean</div>
+              <div class="sv">{{ s.mean }}</div>
+            </div>
+            <div>
+              <div class="sk">Std</div>
+              <div class="sv">{{ s.std }}</div>
+            </div>
+            <div>
+              <div class="sk">Median</div>
+              <div class="sv">{{ s['50%'] }}</div>
+            </div>
+            <div>
+              <div class="sk">Min</div>
+              <div class="sv">{{ s.min }}</div>
+            </div>
+            <div>
+              <div class="sk">Max</div>
+              <div class="sv">{{ s.max }}</div>
+            </div>
+            <div>
+              <div class="sk">Count</div>
+              <div class="sv">{{ s.count | int }}</div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+
+    <div class="col-lg-6">
+      <div class="section-title">Frequency Distributions</div>
+      <div class="row g-2">
+        <div class="col-6">
+          <div class="cw">
+            <h6>Weather</h6>
+            <img src="{{ url_for('chart_weather_freq') }}" class="chart-img" alt="Weather Frequency">
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="cw">
+            <h6>Congestion Bins</h6>
+            <img src="{{ url_for('chart_congestion_dist') }}" class="chart-img" alt="Congestion Distribution">
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="cw">
+            <h6>By Area</h6>
+            <img src="{{ url_for('chart_area_freq') }}" class="chart-img" alt="Area Frequency">
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="cw">
+            <h6>Roadwork</h6>
+            <img src="{{ url_for('chart_roadwork_freq') }}" class="chart-img" alt="Roadwork Frequency">
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+
+  <div class="section-title">Exploratory Data Analysis</div>
+
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-4 col-md-6">
+      <div class="cw">
+        <h6>Hourly Traffic Volume</h6>
+        <img src="{{ url_for('chart_hourly_traffic') }}" class="chart-img" alt="Hourly Traffic">
+      </div>
+    </div>
+    <div class="col-lg-4 col-md-6">
+      <div class="cw">
+        <h6>Monthly Congestion Trend</h6>
+        <img src="{{ url_for('chart_monthly_trend') }}" class="chart-img" alt="Monthly Trend">
+      </div>
+    </div>
+    <div class="col-lg-4 col-md-6">
+      <div class="cw">
+        <h6>Weather vs Avg Speed</h6>
+        <img src="{{ url_for('chart_weather_speed') }}" class="chart-img" alt="Weather Speed">
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-4 col-md-6">
+      <div class="cw">
+        <h6>Signal Compliance by Area</h6>
+        <img src="{{ url_for('chart_signal_compliance') }}" class="chart-img" alt="Signal Compliance">
+      </div>
+    </div>
+    <div class="col-lg-4 col-md-6">
+      <div class="cw">
+        <h6>Congestion by Location</h6>
+        <img src="{{ url_for('chart_congestion_by_location') }}" class="chart-img" alt="Congestion by Location">
+      </div>
+    </div>
+    <div class="col-lg-4 col-md-6">
+      <div class="cw">
+        <h6>Weather Impact on Congestion</h6>
+        <img src="{{ url_for('chart_weather_impact') }}" class="chart-img" alt="Weather Impact">
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-5 col-md-12">
+      <div class="cw">
+        <h6>Speed vs Volume</h6>
+        <img src="{{ url_for('chart_speed_vs_volume') }}" class="chart-img" alt="Speed vs Volume">
+      </div>
+    </div>
+    <div class="col-lg-7 col-md-12">
+      <div class="cw">
+        <h6>Day x Hour Congestion Heatmap</h6>
+        <img src="{{ url_for('chart_day_hour_heatmap') }}" class="chart-img" alt="Day Hour Heatmap">
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-6 col-md-12">
+      <div class="cw">
+        <h6>Correlation Matrix</h6>
+        <img src="{{ url_for('chart_correlation_matrix') }}" class="chart-img" alt="Correlation Matrix">
+      </div>
+    </div>
+    <div class="col-lg-6 col-md-12">
+      <div class="cw">
+        <h6>High Congestion Zones (≥ 75 %)</h6>
+        <img src="{{ url_for('chart_high_congestion_zones') }}" class="chart-img" alt="High Congestion Zones">
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row g-3 mb-2">
+    <div class="col-12">
+      <div class="section-title">Peak Hour Analysis</div>
+      <div class="text-center py-2" id="peakLoading">
+        <div class="spinner-border spinner-border-sm text-accent" role="status"></div>
+        <span class="text-muted ms-2 small">Loading peak stats…</span>
+      </div>
+      <div class="row g-2" id="peakCards" style="display:none"></div>
+    </div>
+  </div>
+
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+
+  fetch("/api/eda")
+    .then(r => r.json())
+    .then(eda => {
+      document.getElementById("peakLoading").style.display = "none";
+      const peakCards = document.getElementById("peakCards");
+      peakCards.style.display = "";
+      const p = eda.peak_analysis;
+      peakCards.innerHTML = `
+      <div class="col-6 col-sm-3"><div class="kpi-mini"><div class="val" style="color:#ef4444">${p.peak_avg_congestion}%</div><div class="lbl">Peak Congestion</div></div></div>
+      <div class="col-6 col-sm-3"><div class="kpi-mini"><div class="val" style="color:#22c55e">${p.off_avg_congestion}%</div><div class="lbl">Off-Peak Congestion</div></div></div>
+      <div class="col-6 col-sm-3"><div class="kpi-mini"><div class="val" style="color:#f59e0b">${p.peak_avg_speed}</div><div class="lbl">Peak Speed km/h</div></div></div>
+      <div class="col-6 col-sm-3"><div class="kpi-mini"><div class="val" style="color:#68d391">${p.off_avg_speed}</div><div class="lbl">Off-Peak Speed km/h</div></div></div>`;
+    })
+    .catch(e => {
+      document.getElementById("peakLoading").innerHTML =
+        `<div class="alert alert-warning small">Peak stats unavailable: ${e}</div>`;
+    });
+</script>
+{% endblock %}

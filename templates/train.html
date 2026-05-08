@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Train Models – BLR Traffic{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+
+  <div class="page-header mb-5">
+    <h1 class="page-title"><i class="bi bi-cpu me-2 accent"></i>Train ML Models</h1>
+    <p class="text-muted">
+      Click <strong>Train Now</strong> to load the Bangalore traffic dataset, preprocess all
+      8 936 records, apply an 80 / 20 split, and train both models. Results appear instantly.
+    </p>
+  </div>
+
+
+  {% if models_ready %}
+  <div class="alert alert-success d-flex align-items-center gap-2 mb-4" role="alert">
+    <i class="bi bi-check-circle-fill fs-5"></i>
+    <span>Models are <strong>trained and ready</strong>. You can retrain to refresh metrics.</span>
+  </div>
+  {% else %}
+  <div class="alert alert-warning d-flex align-items-center gap-2 mb-4" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+    <span>No trained models found. Click <strong>Train Now</strong> to get started.</span>
+  </div>
+  {% endif %}
+
+
+  <div class="card glass-card mb-5">
+    <div class="card-body p-4">
+      <div class="row align-items-center">
+        <div class="col-md-8">
+          <h5 class="card-title mb-1" style="color:white !important;">Training Configuration</h5>
+          <ul class="text-muted small mb-0 mt-2">
+            <li>Dataset: <code>Banglore_traffic_Dataset.csv</code> (full, no sampling)</li>
+            <li>Split: <code>train_test_split(test_size=0.2, random_state=42)</code></li>
+            <li>Models: <strong>Linear Regression</strong> &amp; <strong>Random Forest (150 trees)</strong></li>
+            <li>Metrics: <strong>R² score</strong> and <strong>Mean Squared Error</strong></li>
+          </ul>
+        </div>
+        <div class="col-md-4 text-md-end mt-3 mt-md-0">
+          <button id="trainBtn" class="btn btn-accent btn-lg w-100">
+            <i class="bi bi-play-circle me-2"></i>Train Now
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="progressArea" class="d-none mb-4">
+    <div class="d-flex align-items-center gap-3 mb-2">
+      <div class="spinner-border spinner-border-sm text-accent" role="status"></div>
+      <span id="progressMsg" class="text-muted">Initialising pipeline…</span>
+    </div>
+    <div class="progress" style="height:6px;">
+      <div class="progress-bar progress-bar-striped progress-bar-animated bg-accent" id="progressBar" style="width:0%">
+      </div>
+    </div>
+  </div>
+
+
+  <div id="resultsArea" class="d-none">
+    <h4 class="section-heading mb-4">Training Results</h4>
+    <div class="row g-4 mb-4">
+
+      <div class="col-md-6">
+        <div class="metric-card">
+          <div class="metric-card-header">
+            <span class="model-badge badge-lr">Linear Regression</span>
+          </div>
+          <div class="row g-3 mt-2">
+            <div class="col-6">
+              <div class="metric-mini">
+                <div class="metric-mini-label">R² Score</div>
+                <div class="metric-mini-val" id="lr_r2">—</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="metric-mini">
+                <div class="metric-mini-label">MSE</div>
+                <div class="metric-mini-val" id="lr_mse">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="metric-card">
+          <div class="metric-card-header">
+            <span class="model-badge badge-rf">Random Forest</span>
+          </div>
+          <div class="row g-3 mt-2">
+            <div class="col-6">
+              <div class="metric-mini">
+                <div class="metric-mini-label">R² Score</div>
+                <div class="metric-mini-val" id="rf_r2">—</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="metric-mini">
+                <div class="metric-mini-label">MSE</div>
+                <div class="metric-mini-val" id="rf_mse">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert alert-success">
+      <i class="bi bi-check-circle-fill me-2"></i>
+      Training complete! <strong>Train size:</strong> <span id="trainSz">—</span> &nbsp;|&nbsp;
+      <strong>Test size:</strong> <span id="testSz">—</span>
+      &nbsp;— <a href="{{ url_for('dashboard') }}" class="alert-link">View full dashboard →</a>
+    </div>
+  </div>
+
+
+  <div id="errorArea" class="d-none">
+    <div class="alert alert-danger">
+      <i class="bi bi-x-circle-fill me-2"></i>
+      <strong>Training failed:</strong> <span id="errorMsg"></span>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const trainBtn = document.getElementById("trainBtn");
+  const progressArea = document.getElementById("progressArea");
+  const progressBar = document.getElementById("progressBar");
+  const progressMsg = document.getElementById("progressMsg");
+  const resultsArea = document.getElementById("resultsArea");
+  const errorArea = document.getElementById("errorArea");
+
+  const steps = [
+    [10, "Loading dataset…"],
+    [25, "Cleaning & encoding features…"],
+    [45, "Applying 80/20 split…"],
+    [60, "Training Linear Regression…"],
+    [80, "Training Random Forest (150 trees)…"],
+    [95, "Evaluating and saving models…"],
+  ];
+
+  trainBtn.addEventListener("click", async () => {
+
+    trainBtn.disabled = true;
+    trainBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Training…';
+    progressArea.classList.remove("d-none");
+    resultsArea.classList.add("d-none");
+    errorArea.classList.add("d-none");
+
+
+    let si = 0;
+    const stepInterval = setInterval(() => {
+      if (si < steps.length) {
+        progressBar.style.width = steps[si][0] + "%";
+        progressMsg.textContent = steps[si][1];
+        si++;
+      }
+    }, 900);
+
+    try {
+      const res = await fetch("/train", { method: "POST" });
+      const data = await res.json();
+      clearInterval(stepInterval);
+
+      if (data.status === "success") {
+        progressBar.style.width = "100%";
+        progressMsg.textContent = "Done!";
+        const m = data.metrics;
+        document.getElementById("lr_r2").textContent = m.linear.r2;
+        document.getElementById("lr_mse").textContent = m.linear.mse;
+        document.getElementById("rf_r2").textContent = m.rf.r2;
+        document.getElementById("rf_mse").textContent = m.rf.mse;
+        document.getElementById("trainSz").textContent = m.train_size.toLocaleString();
+        document.getElementById("testSz").textContent = m.test_size.toLocaleString();
+        setTimeout(() => {
+          progressArea.classList.add("d-none");
+          resultsArea.classList.remove("d-none");
+        }, 600);
+      } else {
+        throw new Error(data.message || "Unknown error");
+      }
+    } catch (err) {
+      clearInterval(stepInterval);
+      progressArea.classList.add("d-none");
+      errorArea.classList.remove("d-none");
+      document.getElementById("errorMsg").textContent = err.message;
+    }
+
+    trainBtn.disabled = false;
+    trainBtn.innerHTML = '<i class="bi bi-arrow-clockwise me-2"></i>Retrain';
+  });
+</script>
+{% endblock %}
